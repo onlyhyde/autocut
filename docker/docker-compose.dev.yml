@@ -1,0 +1,51 @@
+name: autocut-dev
+
+# Development override: only infrastructure services.
+# The app itself runs locally via `npm run dev` (tsx watch).
+#
+# Usage:
+#   docker compose -f docker/docker-compose.dev.yml up -d
+#   npm run dev
+
+services:
+  # ----------------------------------------------------------
+  # PostgreSQL 16 — exposed directly for local tooling
+  # ----------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-autocut}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autocut_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-autocut}
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-autocut} -d ${POSTGRES_DB:-autocut}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  # ----------------------------------------------------------
+  # Redis 7 — exposed directly for local tooling (RedisInsight, etc.)
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-dev-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+
+volumes:
+  postgres-dev-data:
+  redis-dev-data:

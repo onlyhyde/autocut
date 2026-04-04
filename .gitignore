@@ -1,0 +1,40 @@
+node_modules/
+dist/
+*.js.map
+
+# Environment
+.env
+.env.local
+.env.production
+!.env.example
+
+# Secrets & Keys
+*.pem
+*.key
+*.p12
+service-account*.json
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test
+coverage/
+
+# Docker volumes
+docker/data/
+
+# Generated content (local dev)
+tmp/
+output/
+
+# Logs
+logs/
+*.log

@@ -1,0 +1,112 @@
+name: autocut
+
+services:
+  # ----------------------------------------------------------
+  # Application server
+  # ----------------------------------------------------------
+  app:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    image: autocut:local
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-autocut}:${POSTGRES_PASSWORD:-autocut_secret}@postgres:5432/${POSTGRES_DB:-autocut}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - autocut-network
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+
+  # ----------------------------------------------------------
+  # Background worker (BullMQ processor)
+  # ----------------------------------------------------------
+  worker:
+    image: autocut:local
+    restart: unless-stopped
+    command: ["node", "dist/src/workers/index.js"]
+    env_file:
+      - ../.env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-autocut}:${POSTGRES_PASSWORD:-autocut_secret}@postgres:5432/${POSTGRES_DB:-autocut}
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      app:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - autocut-network
+
+  # ----------------------------------------------------------
+  # PostgreSQL 16
+  # ----------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-autocut}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-autocut_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-autocut}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - autocut-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-autocut} -d ${POSTGRES_DB:-autocut}"]
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+  # ----------------------------------------------------------
+  # Redis 7
+  # ----------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - autocut-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      start_period: 5s
+      retries: 5
+
+# ----------------------------------------------------------
+# Named volumes
+# ----------------------------------------------------------
+volumes:
+  postgres-data:
+  redis-data:
+
+# ----------------------------------------------------------
+# Networks
+# ----------------------------------------------------------
+networks:
+  autocut-network:
+    driver: bridge

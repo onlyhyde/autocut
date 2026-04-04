@@ -1,0 +1,124 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Reason for manual deployment"
+        required: false
+        default: "Manual trigger"
+
+# Only one deploy runs at a time; queues rather than cancels.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  # ------------------------------------------------------------
+  # Build and push image to GitHub Container Registry
+  # ------------------------------------------------------------
+  build-and-push:
+    name: Build & Push Image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    outputs:
+      image-digest: ${{ steps.push.outputs.digest }}
+      image-tag: ${{ steps.meta.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push Docker image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          provenance: true
+          sbom: true
+
+  # ------------------------------------------------------------
+  # Deploy to target environment
+  # Cloud-agnostic placeholder: replace this job's deploy step
+  # with your provider (Cloud Run, ECS, Fly.io, Kubernetes, etc.)
+  # ------------------------------------------------------------
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    environment:
+      name: production
+
+    env:
+      IMAGE_DIGEST: ${{ needs.build-and-push.outputs.image-digest }}
+      IMAGE_TAG: ${{ needs.build-and-push.outputs.image-tag }}
+
+    steps:
+      - name: Log deployment intent
+        run: |
+          echo "Image digest : $IMAGE_DIGEST"
+          echo "Image tag    : $IMAGE_TAG"
+          echo "Triggered by : ${{ github.event_name }}"
+
+      # ------------------------------------------------------------
+      # REPLACE THIS STEP with your actual deployment mechanism.
+      #
+      # Google Cloud Run example:
+      #   uses: google-github-actions/deploy-cloudrun@v2
+      #   with:
+      #     service: autocut
+      #     image: ghcr.io/${{ github.repository }}@${{ env.IMAGE_DIGEST }}
+      #
+      # AWS ECS example:
+      #   uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+      #
+      # Fly.io example:
+      #   run: flyctl deploy --image "$REGISTRY/$IMAGE_NAME@$IMAGE_DIGEST"
+      #   env:
+      #     FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      #
+      # Kubernetes example:
+      #   run: |
+      #     kubectl set image deployment/autocut app="$REGISTRY/$IMAGE_NAME@$IMAGE_DIGEST"
+      #     kubectl rollout status deployment/autocut
+      # ------------------------------------------------------------
+      - name: Deploy (configure for your cloud provider)
+        env:
+          REGISTRY: ${{ env.REGISTRY }}
+          IMAGE_NAME: ${{ env.IMAGE_NAME }}
+        run: |
+          echo "Configure this step for your deployment target."
+          echo "Full image ref: $REGISTRY/$IMAGE_NAME@$IMAGE_DIGEST"

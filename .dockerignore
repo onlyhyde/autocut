@@ -1,0 +1,47 @@
+# Build outputs
+dist/
+*.tsbuildinfo
+
+# Dependencies (reinstalled in Docker)
+node_modules/
+
+# Development tools and configs
+.env
+.env.*
+!.env.example
+
+# Test files
+tests/
+coverage/
+*.test.ts
+*.spec.ts
+vitest.config.*
+vitest.e2e.config.*
+
+# Documentation
+docs/
+*.md
+!README.md
+
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Docker files themselves (avoid recursive COPY issues)
+docker/
+
+# Editor and OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# CI
+.github/
+
+# Drizzle migrations are needed at runtime — keep drizzle/
+# but exclude the kit config
+drizzle.config.*
