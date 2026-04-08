@@ -35,7 +35,7 @@
     "@google-cloud/text-to-speech": "^5.0.0",
     "@google-cloud/translate": "^8.0.0",
     "bullmq": "^5.0.0",
-    "drizzle-orm": "^0.36.0",
+    "drizzle-orm": "^0.45.2",
     "fastify": "^5.0.0",
     "fluent-ffmpeg": "^2.1.0",
     "googleapis": "^144.0.0",
